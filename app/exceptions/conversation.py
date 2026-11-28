@@ -4,3 +4,7 @@ class ConversationNotFoundError(Exception):
 
 class NotConversationMemberError(Exception):
     """Raised when the user is neither the founder nor the claimant of the conversation."""
+
+
+class CannotContactOwnItemError(Exception):
+    """Raised when a user tries to start a conversation about their own item."""
