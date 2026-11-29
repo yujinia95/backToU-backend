@@ -18,3 +18,17 @@ class MessageRepository:
                 (conversation_id, sender_id, content),
             )
             return cursor.fetchone()
+        
+    def get_by_conversation_id(self, conversation_id: int) -> list[dict[str, Any]]:
+        """Fetch all messages of a conversation, oldest first."""
+        with self.conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, conversation_id, sender_id, content, created_at
+                FROM messages
+                WHERE conversation_id = %s
+                ORDER BY created_at ASC, id ASC
+                """,
+                (conversation_id,),
+            )
+            return cursor.fetchall()

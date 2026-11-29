@@ -25,3 +25,10 @@ class MessageService:
 
         # return the saved row
         return saved
+    
+    def get_messages(self, conversation_id: int) -> list[dict[str, Any]]:
+        """Return the messages of a conversation, oldest first."""
+
+        messages = self.message_repository.get_by_conversation_id(conversation_id)
+        return messages
+        
