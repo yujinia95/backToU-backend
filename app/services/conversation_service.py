@@ -56,4 +56,18 @@ class ConversationService:
 
         # return the saved row
         return saved
+    
+    
+    def check_item_open(self, conversation_id: int) -> None:
+        """Raise if the conversation's item can no longer be discussed."""
+        
+        item_id = self.conversation_repository.get_by_id(conversation_id)["item_id"]
+        post = self.item_repository.get_by_id(item_id)
+        
+        if post is None: 
+            raise ItemNotFoundError("Item not found.")
+        if post["status"] == ItemStatus.RETURNED:
+            raise ItemReturnedError("This item is already returned")
+        
+        
         

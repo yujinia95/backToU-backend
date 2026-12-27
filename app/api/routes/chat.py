@@ -7,7 +7,8 @@ from app.core.database import get_db
 from app.core.security import verify_token
 from app.schemas.message import MessageResponse
 from app.services.message_service import MessageService
-from app.exceptions.conversation import ConversationNotFoundError, NotConversationMemberError
+from app.exceptions.conversation import ConversationNotFoundError, NotConversationMemberError, ItemReturnedError
+from app.exceptions.item import ItemNotFoundError
 from app.exceptions.user import InvalidUserTokenError
 from app.services.conversation_service import ConversationService
 from app.core.connection_manager import manager
@@ -51,6 +52,13 @@ async def chat_endpoint(
     try:
         while True:
             content = await websocket.receive_text()                
+            # If the item is returned after starting the conversation, stop the conversation.
+            try:
+                ConversationService(conn).check_item_open(conversation_id)
+            except (ItemNotFoundError, ItemReturnedError) :
+                await websocket.close(code=1008)
+                break
+                
             # Save first. Skip blank messages.
             saved = message_service.save_message(conversation_id, user_id, content)   
             if saved is None:                                       
