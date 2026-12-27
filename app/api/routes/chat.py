@@ -59,3 +59,6 @@ async def chat_endpoint(
             await manager.broadcast(conversation_id, MessageResponse(**saved).model_dump(mode="json"))  
     except WebSocketDisconnect:
         manager.disconnect(conversation_id, websocket)
+    finally:
+        manager.disconnect(conversation_id, websocket)
+        

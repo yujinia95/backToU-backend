@@ -25,8 +25,16 @@ class ConnectionManager:
 
     async def broadcast(self, conversation_id: int, message: dict) -> None:
         # send message to every websocket in this conversation
-        for websocket in self.active.get(conversation_id, []):
-            await websocket.send_json(message)
+        # Skip a dead connection so the others still get the message.
+        # Its own handler removes it in the finally block.
+        
+        # Loop over a copy because connections can be removed while we await.
+        for websocket in list(self.active.get(conversation_id, [])):
+            try:
+                await websocket.send_json(message)
+            except Exception: 
+                pass
+            
         
 # One shared manager for the whole app.
 manager = ConnectionManager()
