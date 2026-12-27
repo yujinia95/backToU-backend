@@ -1,8 +1,8 @@
 from psycopg import Connection
 from typing import Any
 
-from app.schemas.item import ItemType
-from app.exceptions.conversation import ConversationNotFoundError, NotConversationMemberError, CannotContactOwnItemError
+from app.schemas.item import ItemType, ItemStatus
+from app.exceptions.conversation import ConversationNotFoundError, NotConversationMemberError, CannotContactOwnItemError, ItemReturnedError
 from app.exceptions.item import ItemNotFoundError
 from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.item_repository import ItemRepository
@@ -34,7 +34,6 @@ class ConversationService:
             raise ItemNotFoundError("Item not found.")
         if post["user_id"] == user_id:
             raise CannotContactOwnItemError("You cannot start a conversation about your own item.")
-        
         if post["type"] == ItemType.LOST:
             claimant_id = post["user_id"]
             founder_id = user_id
@@ -47,6 +46,8 @@ class ConversationService:
             # save with the repository and keep the returned row
             saved = self.conversation_repository.find(item_id, founder_id, claimant_id)
             if saved is None:
+                if post["status"] == ItemStatus.RETURNED:
+                    raise ItemReturnedError("You cannot start a new conversation for an already returned item")
                 saved = self.conversation_repository.create(item_id, founder_id, claimant_id)
             self.conn.commit()
         except Exception:

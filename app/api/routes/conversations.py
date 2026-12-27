@@ -10,7 +10,7 @@ from app.schemas.conversation import ConversationRequest, ConversationResponse
 from app.schemas.message import MessageResponse
 from app.services.conversation_service import ConversationService
 from app.services.message_service import MessageService
-from app.exceptions.conversation import CannotContactOwnItemError, ConversationNotFoundError, NotConversationMemberError
+from app.exceptions.conversation import CannotContactOwnItemError, ConversationNotFoundError, NotConversationMemberError, ItemReturnedError
 from app.exceptions.item import ItemNotFoundError
 
 router = APIRouter(prefix="/api/v1/conversations", tags=["conversations"])
@@ -37,6 +37,11 @@ def create_conversation(
             status_code=400,
             detail=str(error),
         ) from error
+    except ItemReturnedError as error:
+        raise HTTPException(
+            status_code=409,
+            detail=str(error),
+        ) from error        
         
     return ConversationResponse(**saved)
 
