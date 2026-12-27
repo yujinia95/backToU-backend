@@ -1,6 +1,8 @@
 from typing import Any
 from psycopg import Connection
 from app.repositories.message_repository import MessageRepository
+from app.exceptions.conversation import MessageTooLongError
+from app.core.constants import MAX_MESSAGE_LENGTH
 
 
 class MessageService:
@@ -17,6 +19,8 @@ class MessageService:
 
         try:
             # save with the repository and keep the returned row
+            if len(content) > MAX_MESSAGE_LENGTH:
+                raise MessageTooLongError(f"Message is too long (Max = {MAX_MESSAGE_LENGTH})")
             saved = self.message_repository.create(conversation_id, sender_id, content)
             self.conn.commit()
         except Exception:

@@ -11,3 +11,6 @@ class CannotContactOwnItemError(Exception):
 
 class ItemReturnedError(Exception):
     """Raised when a user tries to create a conversation for already returned item"""
+    
+class MessageTooLongError(Exception):
+    """Raised when the typed message is too long"""
