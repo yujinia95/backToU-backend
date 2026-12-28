@@ -6,7 +6,7 @@ from psycopg import Connection
 from app.core.database import get_db
 from app.api.dependencies import get_current_user
 
-from app.schemas.conversation import ConversationRequest, ConversationResponse
+from app.schemas.conversation import ConversationRequest, ConversationResponse, ConversationSummaryResponse
 from app.schemas.message import MessageResponse
 from app.services.conversation_service import ConversationService
 from app.services.message_service import MessageService
@@ -45,6 +45,19 @@ def create_conversation(
         
     return ConversationResponse(**saved)
 
+@router.get("", status_code=status.HTTP_200_OK)
+def list_conversations(
+    conn: Annotated[Connection, Depends(get_db)],
+    current_user: Annotated[dict[str, Any], Depends(get_current_user)],
+) -> list[ConversationSummaryResponse]:
+    """
+    Return the signed-in user's chat list, newest message first.
+    """
+    service = ConversationService(conn)
+    conversations = service.get_conversations(current_user["id"])
+
+    return [ConversationSummaryResponse(**conversation) for conversation in conversations]
+
 @router.get("/{conversation_id}/messages", status_code=status.HTTP_200_OK)
 def message_history(
     conversation_id: int,
@@ -73,3 +86,26 @@ def message_history(
     messages = message_service.get_messages(conversation_id)
     
     return [MessageResponse(**message) for message in messages]
+
+@router.post("/{conversation_id}/read", status_code=status.HTTP_204_NO_CONTENT)
+def mark_conversation_as_read(
+    conversation_id: int,
+    conn: Annotated[Connection, Depends(get_db)],
+    current_user: Annotated[dict[str, Any], Depends(get_current_user)],
+) -> None:
+    """
+    Mark a conversation as read for the signed-in user. Only its founder and claimant can do this.
+    """
+    service = ConversationService(conn)
+    try:
+        service.mark_as_read(conversation_id, current_user["id"])
+    except ConversationNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error),
+        ) from error
+    except NotConversationMemberError as error:
+        raise HTTPException(
+            status_code=403,
+            detail=str(error),
+        ) from error
