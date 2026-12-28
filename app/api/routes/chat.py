@@ -58,4 +58,7 @@ async def chat_endpoint(
             # Send the stored row (with id and created_at) to everyone in the room.
             await manager.broadcast(conversation_id, MessageResponse(**saved).model_dump(mode="json"))  
     except WebSocketDisconnect:
+        pass
+    finally:
         manager.disconnect(conversation_id, websocket)
+        
