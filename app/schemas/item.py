@@ -1,14 +1,24 @@
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator, model_validator
 from datetime import date as date_type, datetime
 from typing import Annotated, Any
 from enum import Enum
 
+from app.core.clock import today_in_vancouver
 from app.core.config import settings
 
 Color = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=20),
 ]
+
+def reject_future_date(value: date_type | None) -> date_type | None:
+    """Nothing can be lost or found on a day that hasn't happened yet."""
+    if value is not None and value > today_in_vancouver():
+        raise ValueError("date cannot be in the future")
+    return value
+
+# A lost or found date: today in Vancouver, or earlier.
+PastOrTodayDate = Annotated[date_type, AfterValidator(reject_future_date)]
 
 class ItemType(str, Enum):
     LOST = "lost"
@@ -32,8 +42,8 @@ class ItemCategory(str, Enum):
     
 class ItemPostRequest(BaseModel):
     type: ItemType
-    date: date_type
-    end_date: date_type | None = None
+    date: PastOrTodayDate
+    end_date: PastOrTodayDate | None = None
     title: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
     category: ItemCategory
@@ -57,8 +67,8 @@ class ItemPostRequest(BaseModel):
 class ItemUpdateRequest(BaseModel):
     type: ItemType | None = Field(default=None)
     status: ItemStatus | None = Field(default=None)
-    date: date_type | None = None
-    end_date: date_type | None = None
+    date: PastOrTodayDate | None = None
+    end_date: PastOrTodayDate | None = None
     title: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
     category: ItemCategory | None = Field(default=None)

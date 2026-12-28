@@ -1,5 +1,7 @@
+from typing import Annotated
+
 # BaseModel validates input data using the field types and rules we define.
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
 
 from app.core.constants import (
     EMAIL_MAX_LENGTH,
@@ -10,8 +12,17 @@ from app.core.constants import (
 )
 
 
+# An email the user typed, in lowercase, so "Lee@x.com" and "lee@x.com" are
+# the same account. Used by both signup and login.
+NormalizedEmail = Annotated[
+    EmailStr,
+    Field(max_length=EMAIL_MAX_LENGTH),
+    AfterValidator(str.lower),
+]
+
+
 class UserCreate(BaseModel):
-    email: EmailStr = Field(max_length=EMAIL_MAX_LENGTH)
+    email: NormalizedEmail
     first_name: str = Field(
         min_length=NAME_MIN_LENGTH,
         max_length=NAME_MAX_LENGTH,

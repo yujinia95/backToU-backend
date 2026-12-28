@@ -20,6 +20,8 @@ class MatchService:
             
             scored = []
             for candidate in candidates:
+                if not self.match.is_comparable(item, candidate):
+                    continue
                 score, reasons = self.match.score_total(item, candidate)
                 if score >= MATCH_THRESHOLD: 
                     scored.append((score, reasons, candidate))

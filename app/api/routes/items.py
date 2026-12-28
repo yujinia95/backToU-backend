@@ -14,6 +14,7 @@ from app.exceptions.item import (
     NotItemOwnerError,
     PhotoNotFoundError,
     PhotoTooLargeError,
+    ReturnedItemLockedError,
 )
 from app.schemas.item import (
     ItemDetailResponse,
@@ -99,6 +100,8 @@ def upload_item_photo(
         raise HTTPException(status_code=404, detail=str(error)) from error
     except NotItemOwnerError as error:
         raise HTTPException(status_code=403, detail=str(error)) from error
+    except ReturnedItemLockedError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except PhotoTooLargeError as error:
         raise HTTPException(status_code=413, detail=str(error)) from error
     except InvalidPhotoError as error:
@@ -123,6 +126,8 @@ def update_item_endpoint(
         raise HTTPException(status_code=400, detail=str(error)) from error
     except NotItemOwnerError as error:
         raise HTTPException(status_code=403, detail=str(error)) from error
+    except ReturnedItemLockedError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
 
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -137,3 +142,5 @@ def delete_item_endpoint(
         raise HTTPException(status_code=404, detail=str(error)) from error
     except NotItemOwnerError as error:
         raise HTTPException(status_code=403, detail=str(error)) from error
+    except ReturnedItemLockedError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error

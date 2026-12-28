@@ -1,9 +1,8 @@
-from datetime import datetime
-
 from psycopg import Connection
 
+from app.core.clock import now_utc
 from app.repositories.item_repository import ItemRepository
-from app.exceptions.item import EmptyUpdateError, ItemNotFoundError, InvalidUpdateError, NotItemOwnerError
+from app.exceptions.item import EmptyUpdateError, ItemNotFoundError, InvalidUpdateError, NotItemOwnerError, ReturnedItemLockedError
 from app.schemas.item import ItemDetailResponse, ItemResponse, ItemPostRequest, ItemStatus, ItemUpdateRequest
 
 NOT_NULLABLE_FIELDS = {
@@ -65,6 +64,8 @@ class ItemService:
             raise ItemNotFoundError("Item not found.")
         if (user_id != item["user_id"]):
             raise NotItemOwnerError("You do not have permission to edit this item.")
+        if item["status"] == ItemStatus.RETURNED:
+            raise ReturnedItemLockedError("This item was returned, so it can no longer be changed.")
         
         update_data = data.model_dump(exclude_unset=True)
         
@@ -84,11 +85,11 @@ class ItemService:
             raise InvalidUpdateError("end_date cannot be same or before date")
 
         # returned_at is owned by the server: stamped when an item becomes
-        # "returned", cleared when it moves back to any other status. A database
-        # constraint keeps the two in step, so a returned item always has a date.
+        # "returned", empty otherwise. A database constraint keeps the two in
+        # step, so a returned item always has a date.
         if "status" in update_data:
             update_data["returned_at"] = (
-                datetime.now() if update_data["status"] == ItemStatus.RETURNED else None
+                now_utc() if update_data["status"] == ItemStatus.RETURNED else None
             )
 
         set_clauses = []
@@ -121,6 +122,8 @@ class ItemService:
             raise ItemNotFoundError("Item not found.")
         if (user_id != item["user_id"]):
             raise NotItemOwnerError("You do not have permission to delete this item.")
+        if item["status"] == ItemStatus.RETURNED:
+            raise ReturnedItemLockedError("This item was returned, so it can no longer be deleted.")
         
         try:
             affected = self.item_repository.delete(item_id)

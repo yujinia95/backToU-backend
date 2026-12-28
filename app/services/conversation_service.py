@@ -70,6 +70,43 @@ class ConversationService:
             raise ItemNotFoundError("Item not found.")
         if post["status"] == ItemStatus.RETURNED:
             raise ItemReturnedError("This item is already returned")
-        
-        
-        
+
+    def get_conversations(self, user_id: int) -> list[dict[str, Any]]:
+        """Return the user's chat list, newest message first."""
+        rows = self.conversation_repository.get_all_by_user_id(user_id)
+        return [
+            {
+                "id": row["id"],
+                "item": {
+                    "id": row["item_id"],
+                    "title": row["item_title"],
+                    "type": row["item_type"],
+                    "status": row["item_status"],
+                },
+                "other_user": {
+                    "id": row["other_user_id"],
+                    "first_name": row["other_user_first_name"],
+                    "last_name": row["other_user_last_name"],
+                },
+                "last_message": {
+                    "id": row["message_id"],
+                    "conversation_id": row["id"],
+                    "sender_id": row["message_sender_id"],
+                    "content": row["message_content"],
+                    "created_at": row["message_created_at"],
+                },
+                "is_unread": row["is_unread"],
+            }
+            for row in rows
+        ]
+
+    def mark_as_read(self, conversation_id: int, user_id: int) -> None:
+        """Mark every message in the conversation as read by this user."""
+        self.check_membership(conversation_id, user_id)
+
+        try:
+            self.conversation_repository.mark_as_read(conversation_id, user_id)
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
