@@ -8,3 +8,9 @@ class NotConversationMemberError(Exception):
 
 class CannotContactOwnItemError(Exception):
     """Raised when a user tries to start a conversation about their own item."""
+
+class ItemReturnedError(Exception):
+    """Raised when a user tries to create a conversation for already returned item"""
+    
+class MessageTooLongError(Exception):
+    """Raised when the typed message is too long"""
