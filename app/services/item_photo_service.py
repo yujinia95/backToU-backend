@@ -3,9 +3,10 @@ from typing import Any
 from psycopg import Connection
 
 from app.core.photos import process_photo
-from app.exceptions.item import ItemNotFoundError, NotItemOwnerError, PhotoNotFoundError
+from app.exceptions.item import ItemNotFoundError, NotItemOwnerError, PhotoNotFoundError, ReturnedItemLockedError
 from app.repositories.item_repository import ItemRepository
 from app.repositories.item_photo_repository import ItemPhotoRepository
+from app.schemas.item import ItemStatus
 
 
 # Coordinates item photo access, validation, and storage.
@@ -41,6 +42,11 @@ class ItemPhotoService:
             if item["user_id"] != user_id:
                 raise NotItemOwnerError(
                     "You do not have permission to change this photo."
+                )
+
+            if item["status"] == ItemStatus.RETURNED:
+                raise ReturnedItemLockedError(
+                    "This item was returned, so its photo can no longer be changed."
                 )
 
             stored_data, content_type = process_photo(image_data)

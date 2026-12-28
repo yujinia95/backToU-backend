@@ -7,6 +7,21 @@ DATE_MAX_DAYS = 14
 DATE_MAX_POINTS = 15
 BRAND_MAX_POINTS = 10
 KEYWORD_MAX_POINTS = 5
+
+# Highest score for two posts whose locations share no word. Kept just under the
+# frontend's "Strong match" line (70), so they are still suggested, but not as strong.
+MAX_SCORE_WITHOUT_SHARED_LOCATION = 69
+
+# Words that say nothing about what an item is or where it was.
+FILLER_WORDS = frozenset({
+    "a", "an", "and", "at", "behind", "beside", "between", "by", "close",
+    "found", "from", "i", "in", "inside", "is", "it", "lost", "my", "near",
+    "nearby", "next", "of", "on", "or", "outside", "the", "to", "was", "with",
+})
+
+# Different spellings of the same word.
+SPELLINGS = {"gray": "grey"}
+
 TITLE_WEIGHT = 0.7  # 나머지 0.3은 description
 
 
@@ -18,9 +33,33 @@ def overlap_ratio(textA: str, textB: str) -> float:
     return len(wordsA & wordsB) / min(len(wordsA), len(wordsB))
 
 def preprocessor(string) -> list[str]:
-    return re.findall(r"[a-z0-9]+", string.lower())
-    
+    """Split text into comparable words, without filler words."""
+    # Drop apostrophes first so "Levi's" is one word, the same as "Levis".
+    text = re.sub(r"['\u2018\u2019]", "", string.lower())
+    words = [SPELLINGS.get(word, word) for word in re.findall(r"[a-z0-9]+", text)]
+    return [word for word in words if word not in FILLER_WORDS]
+
+def normalize_color(color: str) -> str:
+    """Lowercase a color and settle its spelling, so "Dark Gray" equals "dark grey"."""
+    return " ".join(SPELLINGS.get(word, word) for word in color.lower().split())
+
+def naming_words(post) -> set[str]:
+    """Return the title words that say what the item is, leaving out its colors and brand."""
+    describing = set(preprocessor(" ".join(post["colors"]) + " " + (post["brand"] or "")))
+    return set(preprocessor(post["title"])) - describing
+
+
 class MatchScore:
+    def is_comparable(self, item, candidate) -> bool:
+        """Whether two posts could be the same thing at all.
+
+        People may file the same item under different categories, so a different
+        category is allowed when both titles name the same thing.
+        """
+        if item["category"].lower() == candidate["category"].lower():
+            return True
+        return bool(naming_words(item) & naming_words(candidate))
+
     def score_total(self, item, candidate) -> tuple[int, list[str]]:
         rules = [
             ("category", self.score_category, CATEGORY_MAX_POINTS),
@@ -34,6 +73,7 @@ class MatchScore:
         total = 0       # Points this pair actually earned
         possible = 0    # Max points this pair could have earned 
         reasons = []
+        shares_location = False
         for code, rule, max_points in rules:
             points = rule(item, candidate)
             
@@ -43,10 +83,15 @@ class MatchScore:
 
             total += points
             possible += max_points
+            if code == "location" and points > 0:
+                shares_location = True
             if points > 0 and code is not None:
                 reasons.append(code)
         # Rescale to 100 so missing optional info doesn't lower the score
-        return round(total / possible * 100), reasons
+        score = round(total / possible * 100)
+        if not shares_location:
+            score = min(score, MAX_SCORE_WITHOUT_SHARED_LOCATION)
+        return score, reasons
     
     def score_category(self, item, candidate) -> float:
         if item["category"].lower() == candidate["category"].lower():
@@ -54,8 +99,8 @@ class MatchScore:
         return 0
     
     def score_colors(self, item, candidate) -> float:
-        colorsA = set([c.lower() for c in item["colors"]])
-        colorsB = set([c.lower() for c in candidate["colors"]])
+        colorsA = set([normalize_color(c) for c in item["colors"]])
+        colorsB = set([normalize_color(c) for c in candidate["colors"]])
         common = colorsA & colorsB
         numbers = colorsA | colorsB
         

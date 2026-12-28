@@ -25,3 +25,7 @@ class InvalidPhotoError(Exception):
 
 class PhotoTooLargeError(Exception):
     """Raised when an uploaded photo exceeds the size limit."""
+
+
+class ReturnedItemLockedError(Exception):
+    """Raised when a user tries to change or delete an item that was already returned."""
