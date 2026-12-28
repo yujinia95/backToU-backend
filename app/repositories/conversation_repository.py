@@ -9,7 +9,7 @@ class ConversationRepository:
         with self.conn.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT id, item_id, founder_id, claimant_id
+                SELECT id, item_id, founder_id, claimant_id, created_at
                 FROM conversations AS c
                 WHERE c.id = %s
                 """,

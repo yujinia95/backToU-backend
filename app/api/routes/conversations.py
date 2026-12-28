@@ -73,3 +73,19 @@ def message_history(
     messages = message_service.get_messages(conversation_id)
     
     return [MessageResponse(**message) for message in messages]
+
+@router.get("/{conversation_id}", status_code=status.HTTP_200_OK)
+def get_conversation(
+    conversation_id: int,
+    conn: Annotated[Connection, Depends(get_db)],
+    current_user: Annotated[dict[str, Any], Depends(get_current_user)],
+) -> ConversationResponse:
+    """Return one conversation. Only its founder and claimant can see it."""
+    try:
+        conversation = ConversationService(conn).check_membership(conversation_id, current_user["id"])
+    except ConversationNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except NotConversationMemberError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
+
+    return ConversationResponse(**conversation)

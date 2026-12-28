@@ -14,7 +14,7 @@ class ConversationService:
         self.conversation_repository = ConversationRepository(self.conn)
         self.item_repository = ItemRepository(self.conn)
 
-    def check_membership(self, conversation_id: int, user_id: int) -> None:
+    def check_membership(self, conversation_id: int, user_id: int) -> dict[str, Any]:
         """Raise if the conversation does not exist or the user is not in it."""
         conversation = self.conversation_repository.get_by_id(conversation_id)
 
@@ -25,6 +25,8 @@ class ConversationService:
         # the user is neither the founder nor the claimant
         if user_id != conversation["founder_id"] and user_id != conversation["claimant_id"]:
             raise NotConversationMemberError("You are not a member of this conversation.")
+        
+        return conversation
         
     def create_conversation(self, item_id: int, user_id: int) -> dict[str, Any]:
         """Return the conversation for this item and user, creating it if none exists."""
