@@ -1,0 +1,19 @@
+# Never pack secrets or database backups.
+.env
+.env.*
+*.sql
+
+# Not needed to run the app.
+.git
+.github
+.DS_Store
+venv
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+tests
+docs
+scripts
+migrations
+deploy
