@@ -1,0 +1,46 @@
+# Runs the backend and a database on your own computer.
+# These passwords are only for local testing. Never use them on the server.
+
+x-backend: &backend
+  build: .
+  environment: &backend-env
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_USER: backtou
+    DB_PASSWORD: local-only-password
+    DB_NAME: backtou
+    JWT_SECRET_KEY: local-only-secret-key-at-least-32-characters
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: backtou
+      POSTGRES_PASSWORD: local-only-password
+      POSTGRES_DB: backtou
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U backtou -d backtou -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Creates or updates the tables, then stops.
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
