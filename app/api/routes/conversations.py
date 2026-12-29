@@ -6,7 +6,7 @@ from psycopg import Connection
 from app.core.database import get_db
 from app.api.dependencies import get_current_user
 
-from app.schemas.conversation import ConversationRequest, ConversationResponse, ConversationSummaryResponse
+from app.schemas.conversation import ConversationDetailResponse, ConversationRequest, ConversationResponse, ConversationSummaryResponse
 from app.schemas.message import MessageResponse
 from app.services.conversation_service import ConversationService
 from app.services.message_service import MessageService
@@ -92,16 +92,18 @@ def get_conversation(
     conversation_id: int,
     conn: Annotated[Connection, Depends(get_db)],
     current_user: Annotated[dict[str, Any], Depends(get_current_user)],
-) -> ConversationResponse:
-    """Return one conversation. Only its founder and claimant can see it."""
+) -> ConversationDetailResponse:
+    """
+    Return one conversation, even when its item was deleted. Only its founder and claimant can see it.
+    """
     try:
-        conversation = ConversationService(conn).check_membership(conversation_id, current_user["id"])
+        conversation = ConversationService(conn).get_conversation(conversation_id, current_user["id"])
     except ConversationNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except NotConversationMemberError as error:
         raise HTTPException(status_code=403, detail=str(error)) from error
 
-    return ConversationResponse(**conversation)
+    return ConversationDetailResponse(**conversation)
 
 @router.post("/{conversation_id}/read", status_code=status.HTTP_204_NO_CONTENT)
 def mark_conversation_as_read(

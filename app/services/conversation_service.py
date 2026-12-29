@@ -61,15 +61,38 @@ class ConversationService:
     
     
     def check_item_open(self, conversation_id: int) -> None:
-        """Raise if the conversation's item can no longer be discussed."""
+        """Raise if the conversation's item was deleted. A returned item can still be discussed."""
         
         item_id = self.conversation_repository.get_by_id(conversation_id)["item_id"]
         post = self.item_repository.get_by_id(item_id)
         
         if post is None: 
             raise ItemNotFoundError("Item not found.")
-        if post["status"] == ItemStatus.RETURNED:
-            raise ItemReturnedError("This item is already returned")
+
+    def get_conversation(self, conversation_id: int, user_id: int) -> dict[str, Any]:
+        """Return one conversation with its item and the other person."""
+        self.check_membership(conversation_id, user_id)
+
+        row = self.conversation_repository.get_detail(conversation_id, user_id)
+        return {
+            "id": row["id"],
+            "item_id": row["item_id"],
+            "founder_id": row["founder_id"],
+            "claimant_id": row["claimant_id"],
+            "created_at": row["created_at"],
+            "item": {
+                "id": row["item_id"],
+                "title": row["item_title"],
+                "type": row["item_type"],
+                "status": row["item_status"],
+            },
+            "is_item_deleted": row["is_item_deleted"],
+            "other_user": {
+                "id": row["other_user_id"],
+                "first_name": row["other_user_first_name"],
+                "last_name": row["other_user_last_name"],
+            },
+        }
 
     def get_conversations(self, user_id: int) -> list[dict[str, Any]]:
         """Return the user's chat list, newest message first."""

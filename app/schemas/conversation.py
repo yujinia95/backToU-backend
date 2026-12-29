@@ -18,7 +18,7 @@ class ConversationResponse(BaseModel):
 
 
 class ConversationItemResponse(BaseModel):
-    """The item a conversation is about, as shown in the chat list."""
+    """The item a conversation is about."""
     id: int
     title: str
     type: ItemType
@@ -30,6 +30,13 @@ class ConversationUserResponse(BaseModel):
     id: int
     first_name: str
     last_name: str
+
+
+class ConversationDetailResponse(ConversationResponse):
+    """One conversation, with what the chat page shows even when the item was deleted."""
+    item: ConversationItemResponse
+    is_item_deleted: bool
+    other_user: ConversationUserResponse
 
 
 class ConversationSummaryResponse(BaseModel):

@@ -17,6 +17,36 @@ class ConversationRepository:
             )
             return cursor.fetchone()
         
+    def get_detail(self, conversation_id: int, user_id: int) -> dict[str, Any] | None:
+        """Fetch a conversation with its item, even a deleted one, and the other person."""
+        with self.conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    c.id,
+                    c.item_id,
+                    c.founder_id,
+                    c.claimant_id,
+                    c.created_at,
+                    i.title AS item_title,
+                    i.type AS item_type,
+                    i.status AS item_status,
+                    i.deleted_at IS NOT NULL AS is_item_deleted,
+                    u.id AS other_user_id,
+                    u.first_name AS other_user_first_name,
+                    u.last_name AS other_user_last_name
+                FROM conversations AS c
+                JOIN items AS i ON i.id = c.item_id
+                JOIN users AS u ON u.id = CASE WHEN c.founder_id = %(user_id)s
+                    THEN c.claimant_id
+                    ELSE c.founder_id
+                END
+                WHERE c.id = %(conversation_id)s
+                """,
+                {"conversation_id": conversation_id, "user_id": user_id},
+            )
+            return cursor.fetchone()
+
     def find(self, item_id: int, founder_id: int, claimant_id: int) -> dict[str,Any] | None:
         """Fetch the conversation for this item and pair of users, or return None."""
         with self.conn.cursor() as cursor:

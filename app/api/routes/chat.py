@@ -7,7 +7,7 @@ from app.core.database import get_db
 from app.core.security import verify_token
 from app.schemas.message import MessageResponse
 from app.services.message_service import MessageService
-from app.exceptions.conversation import ConversationNotFoundError, NotConversationMemberError, ItemReturnedError, MessageTooLongError
+from app.exceptions.conversation import ConversationNotFoundError, NotConversationMemberError, MessageTooLongError
 from app.exceptions.item import ItemNotFoundError
 from app.exceptions.user import InvalidUserTokenError
 from app.services.conversation_service import ConversationService
@@ -35,10 +35,11 @@ async def chat_endpoint(
         await websocket.close(code=1008)
         return
 
-    # Reject the handshake when the user is not in this conversation.
+    # Reject the handshake when the user is not in this conversation or the item was deleted.
     try:
         ConversationService(conn).check_membership(conversation_id, user_id)
-    except (ConversationNotFoundError, NotConversationMemberError):
+        ConversationService(conn).check_item_open(conversation_id)
+    except (ConversationNotFoundError, NotConversationMemberError, ItemNotFoundError):
         await websocket.close(code=1008)
         return
 
@@ -52,10 +53,10 @@ async def chat_endpoint(
     try:
         while True:
             content = await websocket.receive_text()                
-            # If the item is returned after starting the conversation, stop the conversation.
+            # If the item is deleted after starting the conversation, stop the conversation.
             try:
                 ConversationService(conn).check_item_open(conversation_id)
-            except (ItemNotFoundError, ItemReturnedError) :
+            except ItemNotFoundError:
                 await websocket.close(code=1008)
                 break
                 
