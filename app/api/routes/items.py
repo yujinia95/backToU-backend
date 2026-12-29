@@ -6,6 +6,7 @@ from psycopg import Connection
 
 from app.core.database import get_db
 from app.core.photos import MAX_PHOTO_BYTES
+from app.core.rate_limit import photo_limiter, post_limiter
 from app.exceptions.item import (
     EmptyUpdateError,
     InvalidPhotoError,
@@ -25,7 +26,7 @@ from app.schemas.item import (
 )
 from app.services.item_service import ItemService
 from app.services.item_photo_service import ItemPhotoService
-from app.api.dependencies import get_current_user
+from app.api.dependencies import check_rate_limit, get_current_user
 
 router = APIRouter(prefix="/api/v1/items", tags=["items"])
 
@@ -39,6 +40,8 @@ def create_item_endpoint(
     """
     Handles item creation request 
     """
+    check_rate_limit(post_limiter, str(current_user["id"]))
+
     service = ItemService(conn)
     return service.create_item(data, current_user["id"])
 
@@ -87,6 +90,8 @@ def upload_item_photo(
     conn: Annotated[Connection, Depends(get_db)],
     current_user: Annotated[dict[str, Any], Depends(get_current_user)],
 ) -> ItemPhotoResponse:
+    check_rate_limit(photo_limiter, str(current_user["id"]))
+
     service = ItemPhotoService(conn)
 
     try:
